@@ -19,7 +19,8 @@ function avisa(t) { const a = $("#aviso"); a.textContent = t; a.classList.add("v
 
 /* ---------- progresso guardado no aparelho ---------- */
 const CHAVE = "mandarimja1";
-const vazio = () => ({ v: 1, cartas: {}, cfg: { novas: 0, pin: true, auto: true, min: 20 }, dia: { data: hoje(), novas: 0, revs: 0, gram: 0, tons: 0 }, gram: {}, lidos: {}, hist: {}, tons: {}, inicio: false });
+const diaNovo = () => ({ data: hoje(), novas: 0, revs: 0, gram: 0, tons: 0, fala: 0, comp: 0 });
+const vazio = () => ({ v: 1, cartas: {}, cfg: { novas: 0, pin: true, auto: true, min: 20 }, dia: diaNovo(), gram: {}, comp: {}, fala: {}, lidos: {}, hist: {}, tons: {}, inicio: false });
 // Progresso de versões antigas ganha os campos novos sem perder nada.
 const completa = x => { const v = vazio(); return { ...v, ...x, cfg: { ...v.cfg, ...x.cfg, ...(x.cfg && !x.cfg.min && x.cfg.novas === 10 ? { novas: 0 } : {}) }, dia: { ...v.dia, ...x.dia } }; };
 let S = vazio();
@@ -27,7 +28,7 @@ try { const t = localStorage.getItem(CHAVE); if (t) S = completa(JSON.parse(t));
 function salva() {
   try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) { avisa("Não consegui guardar o progresso. Faça um backup em Ajustes."); }
 }
-function viraDia() { if (S.dia.data !== hoje()) S.dia = { data: hoje(), novas: 0, revs: 0, gram: 0, tons: 0 }; }
+function viraDia() { if (S.dia.data !== hoje()) S.dia = diaNovo(); }
 const carta = h => S.cartas[h];
 const estado = h => { const c = carta(h); return !c ? "nova" : c.s >= 14 ? "sei" : "apr"; };
 const NOME = { nova: "Ainda não vi", apr: "Aprendendo", sei: "Já sei" };
@@ -145,7 +146,7 @@ addEventListener("online", baixaAudio);
 
 /* ---------- navegação ---------- */
 const ABAS = [["inicio", "学", "Estudar"], ["gramatica", "法", "Gramática"], ["dialogos", "话", "Textos"], ["frases", "帮", "Frases"], ["palavras", "词", "Palavras"]];
-const TELAS = { inicio: telaInicio, tons: telaTons, gramatica: telaGramatica, dialogos: telaDialogos, frases: telaFrases, palavras: telaPalavras, ajustes: telaAjustes, ciencia: telaCiencia };
+const TELAS = { inicio: telaInicio, tons: telaTons, gramatica: telaGramatica, dialogos: telaDialogos, frases: telaFrases, palavras: telaPalavras, ajustes: telaAjustes, ciencia: telaCiencia, fala: telaFala, comp: telaComp };
 let abaAtual = "inicio", tecla = null;
 function desenha(html, cheia = false) {
   tecla = tela.onclick = null;
@@ -188,7 +189,7 @@ function tomFraco() {
 function plano(min = S.cfg.min) {
   viraDia();
   let t = min * 60;
-  const pl = { rev: [], novas: 0, gnova: null, grev: [], tons: 0, duplo: false, texto: null, linhas: [] };
+  const pl = { rev: [], novas: 0, gnova: null, grev: [], tons: 0, duplo: false, texto: null, cnova: null, crev: [], fala: [], linhas: [] };
   const diz = (o, p) => pl.linhas.push([o, p]);
   const taxa = acertoRecente(), agora = Date.now(), cansado = taxa !== null && taxa < .78;
   const devidas = pendentes().sort((x, y) => FSRS.lembranca(carta(x.h), agora) - FSRS.lembranca(carta(y.h), agora));
@@ -205,6 +206,12 @@ function plano(min = S.cfg.min) {
   pl.grev = gramPendentes().slice(0, min < 10 ? 1 : 4); t -= pl.grev.length * 25;
   const gn = gramNova();
   if (gn && min >= 10 && pl.grev.length < 4 && !(atrasado && min < 20)) { pl.gnova = gn; t -= 150; }
+
+  pl.crev = compPendentes().slice(0, min < 10 ? 1 : 3); t -= pl.crev.length * 20;
+  const cn = compNova();
+  if (cn && min >= 10 && !atrasado && !(pl.gnova && min < 20)) { pl.cnova = cn; t -= 80; }
+  if (!atrasado) pl.fala = escolheFala({ 5: 1, 10: 2, 20: 4, 30: 6 }[min] || 2);
+  t -= pl.fala.length * 35;
 
   // As revisões ficam com a maior parte do tempo, mas deixam espaço para algo novo.
   const cota = cansado ? Math.ceil(cotaNovas(min) / 2) : cotaNovas(min);
@@ -227,8 +234,11 @@ function plano(min = S.cfg.min) {
   if (pl.gnova) diz(`Gramática: ${pl.gnova.t}`, "lição nova, com prática em seguida");
   if (pl.grev.length) diz("Revisão de gramática", pl.grev.map(g => g.t).slice(0, 2).join("; "));
   if (pl.tons) diz("Treino de tons", fraco && fraco.n >= 8 ? `mais do tom ${fraco.k}, o seu mais difícil` : pl.duplo ? "duas sílabas, para manter o ouvido afiado" : "base para ouvir e ser entendido");
+  if (pl.cnova) diz(`Caracteres: ${pl.cnova.c}`, pl.cnova.k === "s" ? `a parte que indica ${pl.cnova.s}` : `a parte que indica o som ${pl.cnova.s}`);
+  if (pl.crev.length) diz("Revisão de caracteres", pl.crev.map(x => x.c).join(", "));
+  if (pl.fala.length) diz(`Fala: ${pl.fala.length} ${pl.fala.length > 1 ? "frases" : "frase"}`, "repetir junto com o áudio, com palavras que você já viu");
   if (pl.texto) diz(`Texto: ${pl.texto.d.t}`, `você já viu ${Math.round(pl.texto.pc * 100)}% das palavras`);
-  pl.min = Math.max(1, Math.round((pl.rev.length * 9 + pl.novas * 50 + (pl.gnova ? 150 : 0) + pl.grev.length * 25 + pl.tons * 7 + (pl.texto ? 120 : 0)) / 60));
+  pl.min = Math.max(1, Math.round((pl.rev.length * 9 + pl.novas * 50 + (pl.gnova ? 150 : 0) + pl.grev.length * 25 + pl.tons * 7 + (pl.cnova ? 80 : 0) + pl.crev.length * 20 + pl.fala.length * 35 + (pl.texto ? 120 : 0)) / 60));
   pl.vazio = !pl.linhas.length;
   return pl;
 }
@@ -253,15 +263,15 @@ function telaInicio() {
     <section class="cartao">
       <div class="numeros"><div><b>${sei}</b><span class="peq suave">já sei</span></div><div><b>${apr}</b><span class="peq suave">aprendendo</span></div><div><b>${seq}</b><span class="peq suave">${seq === 1 ? "dia seguido" : "dias seguidos"}</span></div></div>
       <div class="barra" style="margin-top:14px"><i style="width:${sei / P.length * 100}%"></i><i class="claro" style="width:${apr / P.length * 100}%"></i></div>
-      <p class="peq suave">${sei + apr} de ${P.length} palavras (HSK 1, 2 e 3, mais o essencial da vida na China) · ${Object.keys(S.gram).length} de ${G.length} lições de gramática</p>
+      <p class="peq suave">${sei + apr} de ${P.length} palavras (HSK 1, 2 e 3, mais o essencial da vida na China) · ${Object.keys(S.gram).length} de ${G.length} lições de gramática · ${Object.keys(S.comp).length} de ${C.length} famílias de caracteres</p>
     </section>
-    <button class="largo" id="irtons">Treinar só os tons</button>
+    <p class="peq suave" style="margin-bottom:4px">Ou treine só uma parte:</p><div class="linha"><button class="cresce" id="irfala">Fala</button><button class="cresce" id="irtons">Tons</button><button class="cresce" id="ircomp">Caracteres</button></div>
     <p class="peq suave centro" id="baixa">${textoDownload()}</p>`);
   $("#aj").onclick = () => vai("ajustes");
-  $("#irtons").onclick = () => vai("tons");
+  $("#irtons").onclick = () => vai("tons"); $("#irfala").onclick = () => vai("fala"); $("#ircomp").onclick = () => vai("comp");
   if ($("#tempo")) $("#tempo").onclick = e => { const b = e.target.closest("[data-m]"); if (b) { S.cfg.min = +b.dataset.m; salva(); telaInicio(); } };
   if ($("#ir")) $("#ir").onclick = () => sessao(plano());
-  if ($("#mais")) $("#mais").onclick = () => { const x = plano(5); x.novas = Math.min(5, P.filter(p => !carta(p.h)).length); x.rev = []; x.tons = 0; x.grev = []; x.gnova = x.texto = null; sessao(x); };
+  if ($("#mais")) $("#mais").onclick = () => { const x = plano(5); x.novas = Math.min(5, P.filter(p => !carta(p.h)).length); x.rev = []; x.tons = 0; x.grev = []; x.crev = []; x.fala = []; x.gnova = x.cnova = x.texto = null; sessao(x); };
 }
 // No iPhone, o app instalado guarda o progresso separado do Safari: é melhor instalar antes de começar.
 const avisoIphone = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone
@@ -497,6 +507,189 @@ function praticaGram(g, quantos, topo, ligaTopo, fim) {
   passo();
 }
 
+/* ---------- componentes dos caracteres ---------- */
+// Cada família junta caracteres que dividem uma parte com o mesmo sentido (k "s") ou som (k "f").
+const C = DADOS.componentes;
+const exemploDe = h => P.filter(p => p.h.includes(h)).sort((x, y) => vistas(y.h) - vistas(x.h) || x.h.length - y.h.length || x.i - y.i)[0];
+const jaViu = h => P.some(p => p.h.includes(h) && vistas(p.h));
+const compPendentes = () => { const f = fimDoDia(); return C.filter(x => S.comp[x.id] && S.comp[x.id].vence < f); };
+// No máximo uma família nova por dia, e só quando a pessoa já conhece alguns dos caracteres.
+function compNova() {
+  viraDia();
+  if (S.dia.comp) return null;
+  const serve = C.filter(x => !S.comp[x.id]).map(x => [x.m.filter(m => jaViu(m[0])).length, x]).filter(([n, x]) => n >= Math.min(3, x.m.length));
+  return serve.length ? serve[0][1] : null;
+}
+// Dica curta na palavra. Na palavra nova, só de famílias que a pessoa já estudou.
+function pistas(h, todas) {
+  const l = [...new Set(h)].flatMap(c => C.filter(x => (todas || S.comp[x.id]) && x.m.some(m => m[0] === c)).map(x =>
+    `<span class="han">${c}</span> tem <b class="han">${x.c}</b>, ${x.k === "s" ? `de ${esc(x.s)}` : `que indica o som ${esc(x.s)}`}`));
+  return l.length ? `<p class="dica">${l.slice(0, 3).join(".<br>")}.</p>` : "";
+}
+function htmlFamilia(x) {
+  const ms = [...x.m].sort((a, b) => jaViu(b[0]) - jaViu(a[0]));
+  return `<div class="centro"><div class="gigante han">${x.c}</div><p class="sentido">${x.k === "s" ? `dá a ideia de <b>${esc(x.s)}</b>` : `dá o som <b>${esc(x.s)}</b>`}</p></div>
+    <p>${esc(x.i)}</p>
+    <ul class="lista">${ms.map(([h, py, pt]) => { const e = exemploDe(h); return `<li class="linha" style="padding:8px 0"><span class="han" style="font-size:38px;min-width:50px">${h}</span><span class="cresce">${pinyin(py)} ${esc(pt)}${e.h === h ? "" : `<br><span class="peq suave">em <span class="han">${e.h}</span>, ${esc(e.pt.split(/[;,(]/)[0].trim() || e.pt)}</span>`}</span>${botaoSom(audioPalavra(e.h, "x"), "mini", "Ouvir " + e.h)}</li>`; }).join("")}</ul>
+    <p class="peq suave">${x.k === "s" ? "É uma pista, não uma regra: alguns caracteres têm esta parte por outro motivo." : "É uma pista, não uma regra: o tom costuma mudar e há exceções."}</p>`;
+}
+function telaComp() {
+  const item = x => { const c = S.comp[x.id], e = !c ? "nova" : c.s >= 14 ? "sei" : "apr"; return `<li><button class="item" data-c="${C.indexOf(x)}"><span class="han" style="font-size:28px;min-width:64px">${x.c}</span><span class="cresce">${esc(x.s)}<br><span class="peq suave han">${x.m.map(m => m[0]).join(" ")}</span></span><span class="ponto ${e}" title="${NOME[e]}"></span></button></li>`; };
+  desenha(`<div class="linha"><button class="fechar" aria-label="Voltar">‹</button><h1 style="margin:0">Partes dos caracteres</h1></div>
+    <p class="suave">A maioria dos caracteres junta uma parte que dá o sentido e outra que dá o som. Conhecer as partes ajuda a lembrar e a adivinhar caracteres novos. Uma família por dia entra sozinha no estudo recomendado.</p>
+    <h2>Partes que dão o sentido</h2><ul class="lista">${C.filter(x => x.k === "s").map(item).join("")}</ul>
+    <h2>Partes que dão o som</h2><ul class="lista">${C.filter(x => x.k === "f").map(item).join("")}</ul>`);
+  $(".fechar").onclick = () => vai("inicio");
+  tela.onclick = e => {
+    const b = e.target.closest("[data-c]"); if (!b) return;
+    const x = C[+b.dataset.c], volta = () => vai("comp");
+    desenha(`<button class="fechar" aria-label="Voltar">‹</button>${htmlFamilia(x)}<button class="prim" id="pra">Praticar</button>`);
+    $(".fechar").onclick = volta;
+    $("#pra").onclick = () => praticaComp(x, 4, () => `<div class="topo"><button class="fechar" aria-label="Sair do exercício">×</button><b class="cresce han">${x.c}</b></div>`, () => { $(".fechar").onclick = volta; }, (ok, n) => { volta(); avisa(`${ok} de ${n} certas`); });
+  };
+}
+function blocoComp(x, nova, topo, ligaTopo, fim) {
+  if (!nova) return praticaComp(x, 2, topo, ligaTopo, fim);
+  desenha(`${topo()}<p class="suave peq">Parte de caracteres de hoje</p>${htmlFamilia(x)}<button class="prim" id="ok">Praticar agora</button>`, true);
+  ligaTopo();
+  $("#ok").onclick = () => praticaComp(x, 3, topo, ligaTopo, fim);
+}
+function praticaComp(x, quantos, topo, ligaTopo, fim) {
+  const meus = new Set(x.m.map(m => m[0])), sons = new Set([...x.m.map(m => semTom(m[1])), semTom(x.n[1]), semTom(x.s)]);
+  const outros = embaralha(C.filter(y => y !== x && y.k === x.k && y.c !== x.c));
+  // Erradas: de outras famílias, sem repetir sentido, som nem caractere.
+  const erradas = (certo, campo) => {
+    const out = [];
+    for (const y of outros) {
+      const m = embaralha(y.m).find(m => !meus.has(m[0]) && m[campo] !== certo && !(campo === 1 && sons.has(semTom(m[1]))) && !out.some(o => o[0] === m[0] || o[campo] === m[campo] || semTom(o[1]) === semTom(m[1])));
+      if (m) out.push(m);
+      if (out.length === 3) break;
+    }
+    return out;
+  };
+  const ms = embaralha(x.m).sort((a, b) => jaViu(b[0]) - jaViu(a[0]));
+  const usa = k => ms[k % ms.length], nunca = x.n;
+  const ex = {
+    // Do sentido para o caractere.
+    acha: m => ({ q: `<p class="suave">Qual destes significa</p><p class="sentido" style="font-size:26px">${esc(m[2])}?</p>`, certo: m[0], ops: [m[0], ...erradas(m[2], 2).map(o => o[0])], han: true, m }),
+    // Qual é o som, pela parte.
+    som: m => ({ q: `<p class="suave">Como se lê?</p><div class="gigante han">${m[0]}</div><p class="peq suave">${esc(m[2])}</p>`, certo: m[1], ops: [m[1], ...erradas(m[1], 1).map(o => o[1])], m }),
+    // Caractere fora do curso: usar a pista para adivinhar.
+    novo: () => x.k === "s"
+      ? { q: `<p class="suave">Este você nunca viu. Qual é o sentido mais provável?</p><div class="gigante han">${nunca[0]}</div>`, certo: nunca[2], ops: [nunca[2], ...outros.filter(y => y.n[2] !== nunca[2]).slice(0, 3).map(y => y.n[2])], m: nunca }
+      : { q: `<p class="suave">Este você nunca viu. Qual é o som mais provável?</p><div class="gigante han">${nunca[0]}</div>`, certo: nunca[1], ops: [nunca[1], ...erradas(nunca[1], 1).map(o => o[1])], m: nunca },
+  };
+  const base = x.k === "s" ? "acha" : "som";
+  const fila = [ex[base](usa(0)), ex.novo(), ex[base](usa(1)), ex[base](usa(2))].slice(0, quantos);
+  let ok = 0, n = 0;
+  const passo = () => {
+    paraSom();
+    if (n === fila.length) {
+      viraDia();
+      if (!S.comp[x.id]) S.dia.comp = (S.dia.comp || 0) + 1;
+      S.comp[x.id] = FSRS.revisar(S.comp[x.id] || null, ok === n ? 3 : ok >= n / 2 ? 2 : 1, Date.now());
+      registra(ok >= n / 2 ? 3 : 1);
+      return fim(ok, n);
+    }
+    const e = fila[n], ops = embaralha(e.ops);
+    desenha(`${topo()}<div class="pergunta">${e.q}</div><div class="opcoes duas">${ops.map((o, k) => `<button data-x="${k}" ${e.han ? 'class="han" style="font-size:34px"' : ""}>${e.han ? o : x.k === "f" ? pinyin(o) : esc(o)}</button>`).join("")}</div><div id="area"></div>`, true);
+    ligaTopo();
+    $(".opcoes").onclick = ev => {
+      const b = ev.target.closest("[data-x]"); if (!b || b.disabled) return;
+      const certo = ops[+b.dataset.x] === e.certo;
+      n++; if (certo) ok++;
+      tela.querySelectorAll("[data-x]").forEach((y, k) => { y.disabled = true; if (ops[k] === e.certo) y.classList.add("certa"); else if (y === b) y.classList.add("errada"); });
+      const p = exemploDe(e.m[0]), a = p && audioPalavra(p.h, "x");
+      $("#area").innerHTML = `<section class="resultado ${certo ? "bom" : "mau"}"><h3>${certo ? "Certo!" : "Ainda não."}</h3><div class="linha"><div class="cresce"><span class="han" style="font-size:30px">${e.m[0]}</span> <span class="pin">${pinyin(e.m[1])}</span> ${esc(e.m[2])}${p && p.h !== e.m[0] ? `<div class="peq suave">em <span class="han">${p.h}</span> ${esc(p.pt)}</div>` : ""}</div>${a ? botaoSom(a, "mini") : ""}</div>
+        <p class="dica"><b class="han">${x.c}</b> ${x.k === "s" ? `dá a ideia de ${esc(x.s)}` : `dá o som ${esc(x.s)}`}.</p><button class="prim" style="margin-top:12px" id="seg">Continuar</button></section>`;
+      $("#seg").onclick = passo; $("#seg").focus({ preventScroll: true }); $("#area").scrollIntoView({ block: "end" });
+      segueSozinho(a ? toca(a) : null, certo);
+    };
+    tecla = ev => { const b = tela.querySelectorAll("[data-x]")[+ev.key - 1]; if (b && !b.disabled) b.click(); };
+  };
+  passo();
+}
+
+/* ---------- fala: repetir junto com o áudio ---------- */
+const letras = f => f.reduce((n, t) => n + t[0].length, 0);
+const FALAVEL = FRASES.filter(x => x.f.length > 1 && letras(x.f) >= 3 && letras(x.f) <= 14);
+const LIMITE_FALA = { 5: 2, 10: 4, 20: 8, 30: 12 };
+// Primeiro as frases que voltam hoje, depois novas, das curtas para as longas,
+// e só com palavras já vistas: a atenção fica no som.
+function escolheFala(n, livre) {
+  viraDia();
+  if (!livre) n = Math.min(n, Math.max(0, (LIMITE_FALA[S.cfg.min] || 4) - (S.dia.fala || 0)));
+  const f = fimDoDia();
+  const voltam = FALAVEL.filter(x => S.fala[x.a] && S.fala[x.a].vence < f).sort((a, b) => S.fala[a.a].vence - S.fala[b.a].vence);
+  const novas = FALAVEL.filter(x => !S.fala[x.a] && x.f.every(t => !MAPA.has(t[0]) || vistas(t[0]))).map(x => [letras(x.f) + Math.random() * 4, x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  // Metade de cada, para sempre haver algo novo.
+  const v = voltam.slice(0, Math.max(Math.ceil(n / 2), n - novas.length));
+  return [...v, ...novas.slice(0, n - v.length)];
+}
+function umaFala(x, topo, ligaTopo, fim, semFala) {
+  const antiga = !!S.fala[x.a], texto = x.f.map(t => t[0] + t[2]).join("");
+  // Frase nova: ouvir, falar junto lendo, falar junto sem ler. Frase que volta: dizer de memória e conferir.
+  const etapas = antiga ? ["memoria", "confere"] : ["ouve", "lendo", "semler"];
+  const TXT = {
+    memoria: ["Diga em chinês, em voz alta", "Tente antes de ouvir, mesmo sem certeza."],
+    confere: ["Agora fale junto com o áudio", "Ao mesmo tempo, imitando o ritmo e os tons."],
+    ouve: ["Só ouça", "Preste atenção no ritmo e na melodia. Toca duas vezes."],
+    lendo: ["Fale junto com o áudio, lendo", "Comece assim que ouvir, sem esperar o fim. Uma vez devagar e uma normal."],
+    semler: ["Mais uma vez, sem ler", "Fale junto, só de ouvido."],
+  };
+  let k = 0;
+  const passo = () => {
+    paraSom();
+    const e = etapas[k], ultima = k === etapas.length - 1, ve = e !== "memoria" && e !== "semler";
+    desenha(`${topo()}<div class="pergunta"><p class="peq suave">Treino de fala</p><p class="sentido"><b>${TXT[e][0]}</b></p><p class="suave">${TXT[e][1]}</p>
+        <p class="sentido">${esc(x.ft)}</p>${ve ? htmlFrase(x.f, { pin: true, meio: true }) : ""}
+        ${e === "memoria" ? "" : `<div class="linha" style="justify-content:center;margin-top:12px">${botaoSom(x.a, "", "Ouvir de novo")}${botaoLento(x.a)}${ultima ? `<button id="grava">🎙 Gravar</button>` : ""}</div>`}</div>
+      ${ultima ? `<p class="centro">Como saiu?</p><div class="opcoes tres"><button data-n="1">Travei</button><button data-n="2">Quase</button><button data-n="3">Saiu bem</button></div>` : `<button class="prim" id="seg">${e === "memoria" ? "Já disse, quero ouvir" : "Continuar"}</button>`}
+      <button class="link largo" id="semfala">Não posso falar agora</button>`, true);
+    ligaTopo();
+    $("#semfala").onclick = () => { paraSom(); semFala(); };
+    if ($("#seg")) $("#seg").onclick = () => { k++; passo(); };
+    if ($("#grava")) $("#grava").onclick = () => comparaFala(x.a, texto, x.f.map(t => t[1]).join(" "));
+    if (ultima) $(".opcoes").onclick = ev => {
+      const b = ev.target.closest("[data-n]"); if (!b) return;
+      viraDia();
+      S.fala[x.a] = FSRS.revisar(S.fala[x.a] || null, +b.dataset.n, Date.now());
+      S.dia.fala = (S.dia.fala || 0) + 1;
+      S.hist[hoje()] = S.hist[hoje()] || [0, 0]; // conta como dia de estudo, sem entrar na taxa de acerto
+      salva(); fim();
+    };
+    const vels = { ouve: [1, 1], lendo: [.8, 1], semler: [1], confere: [1] }[e] || [], marco = $(".pergunta");
+    (async () => {
+      for (const v of vels) {
+        const meu = pedido + 1;
+        await toca(x.a, v);
+        if (pedido !== meu || !marco.isConnected) return;
+        await new Promise(r => setTimeout(r, 900));
+        if (pedido !== meu || !marco.isConnected) return;
+      }
+    })();
+  };
+  passo();
+}
+function treinaFala(lista, volta) {
+  let k = 0;
+  const topo = () => `<div class="topo"><button class="fechar" aria-label="Sair">×</button><div class="barra"><i style="width:${k / lista.length * 100}%"></i></div></div>`;
+  (function mais() {
+    if (k === lista.length) { volta(); return avisa(`${k} ${k > 1 ? "frases treinadas" : "frase treinada"}`); }
+    umaFala(lista[k], topo, () => { $(".fechar").onclick = volta; }, () => { k++; mais(); }, volta);
+  })();
+}
+function telaFala() {
+  const l = escolheFala(6, true), n = Object.keys(S.fala).length;
+  desenha(`<div class="linha"><button class="fechar" aria-label="Voltar">‹</button><h1 style="margin:0">Treino de fala</h1></div>
+    <p>Você repete a frase junto com o áudio, quase ao mesmo tempo, como uma sombra. Dias depois, a frase volta e você tenta dizê-la de memória.</p>
+    <p class="suave">As frases só usam palavras que você já viu. Você pode gravar e comparar com a voz nativa. A gravação não sai do aparelho.</p>
+    ${l.length ? `<button class="prim" id="ir">Treinar ${l.length} ${l.length > 1 ? "frases" : "frase"}</button>` : `<section class="cartao"><p>Ainda não há frases só com palavras que você conhece. Estude mais algumas palavras e volte aqui.</p></section>`}
+    <p class="peq suave">${n} ${n === 1 ? "frase treinada" : "frases treinadas"} até agora. Você também pode treinar a fala dentro de cada texto.</p>`);
+  $(".fechar").onclick = () => vai("inicio");
+  if ($("#ir")) $("#ir").onclick = () => treinaFala(l, () => vai("fala"));
+}
+
 /* ---------- sessão de estudo ---------- */
 function sessao(pl) {
   paraSom();
@@ -513,6 +706,10 @@ function sessao(pl) {
   if (pl.gnova) poe({ g: pl.gnova, tipo: "gnova" }, 6);
   pl.grev.forEach((g, k) => poe({ g, tipo: "grev" }, 3 + k * 6));
   for (let k = 0; k < pl.tons; k += 4) poe({ tipo: "tons", n: Math.min(4, pl.tons - k) }, k ? Math.ceil(fila.length * .6) : 0);
+  if (pl.cnova) poe({ f: pl.cnova, tipo: "cnova" }, Math.ceil(fila.length * .4));
+  pl.crev.forEach((f, k) => poe({ f, tipo: "crev" }, 5 + k * 6));
+  // A fala vem depois da metade, quando as palavras do dia já foram vistas.
+  pl.fala.forEach((x, k) => poe({ x, tipo: "fala" }, Math.ceil(fila.length * (.55 + .4 * k / pl.fala.length))));
   if (pl.texto) fila.push({ tipo: "texto", x: pl.texto });
   if (!fila.length) return vai("inicio");
   let feitos = 0, certos = 0, total = 0;
@@ -532,6 +729,13 @@ function sessao(pl) {
       const mais = () => k++ < it.n ? umTom(pl.duplo, topo, ligaTopo, ok => { total++; if (ok) certos++; }, mais) : (feitos++, passo());
       return mais();
     }
+    if (it.tipo === "fala") return umaFala(it.x, topo, ligaTopo, () => { feitos++; passo(); }, () => {
+      // Sem poder falar agora: tira a fala do resto do dia.
+      S.dia.fala = 99; salva();
+      for (let k = fila.length; k--;) if (fila[k].tipo === "fala") fila.splice(k, 1);
+      passo();
+    });
+    if (it.f) return blocoComp(it.f, it.tipo === "cnova", topo, ligaTopo, (ok, n) => { feitos++; certos += ok; total += n; passo(); });
     if (it.g) return blocoGram(it.g, it.tipo === "gnova", topo, ligaTopo, (ok, n) => { feitos++; certos += ok; total += n; passo(); });
     if (it.tipo === "nova") return apresenta(it);
     exercicio(it);
@@ -546,7 +750,7 @@ function sessao(pl) {
         <div class="gigante han ${p.h.length > 3 ? "longo" : ""}">${p.h}</div><div class="pin">${pinyin(p.p)}</div><div class="sentido">${esc(p.pt)}</div>
         <div class="linha" style="justify-content:center;margin:8px 0 16px">${botaoSom(audioPalavra(p.h, "x"))}${botaoLento(audioPalavra(p.h, "y"))}<button id="grava">🎙 Comparar</button></div>
         <div class="cartao">${htmlFrase(p.f, { pin: true, alvo: p.h, meio: true })}<p class="suave">${esc(p.ft)}</p>${botaoSom("f:" + p.h, "mini", "Ouvir a frase")}</div>
-        ${p.d ? `<p class="dica">${esc(p.d)}</p>` : ""}
+        ${pistas(p.h)}${p.d ? `<p class="dica">${esc(p.d)}</p>` : ""}
         <p class="peq suave">Ouça e repita em voz alta antes de seguir.</p>
       </div>
       <button class="prim" id="ok">Entendi</button><button class="link largo" id="jasei">Já sei esta muito bem</button>`, true);
@@ -705,7 +909,7 @@ function detalhe(h) {
     <div class="linha quebra" style="justify-content:center">${AUDIO.i[`p:${h}:x`] ? botaoSom(`p:${h}:x`, "", "Voz 1") + botaoSom(`p:${h}:y`, "", "Voz 2") : ""}${botaoLento(audioPalavra(h, "x"))}<button id="cmp">🎙 Comparar</button></div></div>
     <div class="cartao linha"><div class="cresce">${htmlFrase(p.f, { pin: true, alvo: h })}<div class="suave peq">${esc(p.ft)}</div></div>${botaoSom("f:" + h, "mini", "Ouvir a frase")}</div>
     ${p.d ? `<p class="dica">${esc(p.d)}</p>` : ""}
-    ${familia(h)}
+    ${pistas(h, true)}${familia(h)}
     ${c ? `<p class="peq suave">Próxima revisão: ${new Date(c.vence).toLocaleDateString("pt-BR")}. Chance de lembrar agora: ${Math.round(FSRS.lembranca(c, Date.now()) * 100)}%.</p>` : ""}
     <div class="linha" style="margin-top:14px">${est !== "sei" ? `<button class="cresce" id="sei">Já sei</button>` : ""}${c ? `<button class="cresce" id="nao">Quero reaprender</button>` : ""}</div>`;
   if (!d.open) d.showModal();
@@ -764,17 +968,19 @@ async function comparaFala(chave, h, py) {
   const d = $("#detalhe");
   paraSom();
   d.innerHTML = `<div class="linha entre"><b>Comparar a sua fala</b><button class="fechar" aria-label="Fechar">×</button></div>
-    <div class="centro"><div class="han" style="font-size:44px">${h}</div><div class="pin">${pinyin(py)}</div></div>
+    <div class="centro"><div class="han" style="font-size:${h.length > 4 ? 26 : 44}px">${h}</div><div class="pin">${h.length > 4 ? py.split(" ").map(pinyin).join(" ") : pinyin(py)}</div></div>
     <svg class="curva" viewBox="0 0 320 130" preserveAspectRatio="none" role="img" aria-label="Curva de tom"></svg>
     <p class="peq"><b style="color:var(--verde)">━ voz nativa</b> &nbsp; <b style="color:var(--t1)">━ você</b></p>
     <div class="linha quebra">${botaoSom(chave)}<button id="rec" class="cresce">🎙 Gravar</button><button id="eu" disabled>▶ Ouvir você</button></div>
-    <p class="peq suave">O objetivo é a sua linha ter o mesmo desenho: reta no 1º tom, subindo no 2º, caindo no 4º. O 3º é bem grave, quase reto. O traço é aproximado, confie também no ouvido. A gravação não sai do aparelho.</p>`;
+    <p class="peq suave">O objetivo é a sua linha ter o mesmo desenho: reta no 1º tom, subindo no 2º, caindo no 4º. O 3º é bem grave, quase reto.${h.length > 4 ? " Em frases, compare a melodia geral e as pausas." : ""} O traço é aproximado, confie também no ouvido. A gravação não sai do aparelho.</p>`;
   if (!d.open) d.showModal();
   d.querySelector(".fechar").onclick = () => d.close();
   const svg = d.querySelector("svg"), rec = d.querySelector("#rec"), eu = d.querySelector("#eu");
-  let nativa = "", minha = null;
+  let nativa = "", minha = null, limiteMs = 4000;
   try {
-    nativa = tracos(curvaTom(await contexto().decodeAudioData(await bytes(chave))), "var(--verde)", 5);
+    const som = await contexto().decodeAudioData(await bytes(chave));
+    limiteMs = Math.max(4000, som.duration * 2000 + 2000);
+    nativa = tracos(curvaTom(som), "var(--verde)", 5);
     svg.innerHTML = nativa;
   } catch (e) { console.warn(e); }
   const meuTocador = new Audio();
@@ -788,7 +994,7 @@ async function comparaFala(chave, h, py) {
     paraSom(); contexto().resume();
     const g = new MediaRecorder(fluxo), partes = [];
     g.ondataavailable = e => partes.push(e.data);
-    const limite = setTimeout(() => pararGravacao && pararGravacao(), 4000);
+    const limite = setTimeout(() => pararGravacao && pararGravacao(), limiteMs);
     pararGravacao = () => { clearTimeout(limite); pararGravacao = null; if (g.state !== "inactive") g.stop(); };
     g.onstop = async () => {
       fluxo.getTracks().forEach(t => t.stop());
@@ -880,7 +1086,9 @@ function umTom(duplo, topo, ligaTopo, anotou, depois) {
 /* ---------- diálogos ---------- */
 const textos = () => DADOS.dialogos.map((d, i) => ({ d, i, pc: pctConhecido([...new Map(d.l.flatMap(l => l.f).map(t => [t[0], t])).values()]) }));
 function telaDialogos() {
-  const ds = textos();
+  // Dos mais fáceis para os mais difíceis, pela posição das palavras no curso.
+  const dif = d => { const v = d.l.flatMap(l => l.f).map(t => MAPA.has(t[0]) ? MAPA.get(t[0]).i : 0).sort((a, b) => a - b); return v[Math.floor(v.length * .8)]; };
+  const ds = textos().sort((x, y) => dif(x.d) - dif(y.d));
   desenha(`<h1>Textos e diálogos</h1><p class="suave">Ouça primeiro sem ler. Rende mais quando você já viu a maior parte das palavras (90% ou mais).</p>
     <ul class="lista">${ds.map(({ d, i, pc }) => `<li><button class="item" data-d="${i}"><span class="cresce">${S.lidos[d.t] ? "✓ " : ""}${esc(d.t)}</span><span class="peq ${pc >= .9 ? "t3" : "suave"}">${Math.round(pc * 100)}% conhecido</span></button></li>`).join("")}</ul>
     <section class="cartao"><b>Conversar com uma IA gratuita</b><p class="suave">Copie este pedido e cole no DeepSeek ou no Doubao, que funcionam na China. Ele já diz quais palavras você conhece, para a conversa ficar no seu nível.</p><button class="largo" id="ia">Copiar o pedido</button></section>`);
@@ -911,7 +1119,8 @@ function abreDialogo(i, depois) {
     <div class="filtros"><button id="bt" aria-pressed="false">Mostrar texto</button><button id="bp" aria-pressed="false">Mostrar tradução</button></div>
     <div id="falas"></div>
     <section class="cartao"><b>${esc(d.q)}</b><div class="opcoes" style="margin-top:12px">${ops.map(o => `<button data-r>${esc(o)}</button>`).join("")}</div></section>
-    ${depois ? `<button class="prim" id="conc">Concluir</button>` : ""}`, !!depois);
+    ${depois ? `<button class="prim" id="conc">Concluir</button>` : `<button class="largo" id="sombra">🎙 Falar junto, frase por frase</button>`}`, !!depois);
+  if (!depois) $("#sombra").onclick = () => { tocando = false; treinaFala(d.l.map((l, j) => ({ f: l.f, ft: l.ft, a: `d:${i}:${j}` })), () => abreDialogo(i)); };
   if (depois) $("#conc").onclick = () => { tocando = false; paraSom(); S.lidos[d.t] = 1; salva(); depois(); };
   let vel = 1;
   const pinta = () => {
@@ -1024,6 +1233,8 @@ function telaCiencia() {
     <h2>Estudo recomendado</h2><p>O botão da tela inicial escolhe por você, nesta ordem: primeiro o que está perto de ser esquecido, depois gramática, palavras novas, tons e um texto no seu nível. Se o seu acerto cair, ele diminui as palavras novas. Se um tom for mais difícil para você, ele aparece mais. Os tipos de tarefa vêm misturados, porque alternar costuma ajudar a reter, embora em idiomas os estudos ainda divirjam. Os limites exatos (como 78% de acerto) são escolhas nossas, inspiradas nos estudos.</p>
     <h2>Lembrar em vez de reler</h2><p>Tentar lembrar, mesmo errando, fixa mais do que reler. Por isso quase toda tela é uma pergunta, e os tipos se alternam: ouvir, ler, escrever o som, completar e montar frases.</p>
     <h2>Gramática explicada e praticada</h2><p>Em adultos, explicar a regra de forma direta e praticar em seguida costuma render mais do que só ser exposto à língua. Cada lição é curta, compara com o português, mostra o erro típico de brasileiros e volta em revisões espaçadas.</p>
+    <h2>Falar junto</h2><p>Repetir junto com o áudio (shadowing) melhora o ritmo, a fluência e o quanto os outros entendem você, segundo uma revisão de 44 estudos. Para sons isolados, o resultado ainda não é claro. Por isso o treino também pede a frase de memória dias depois, e há o treino de tons à parte.</p>
+    <h2>Partes dos caracteres</h2><p>Em um estudo com iniciantes, aprender juntos os caracteres que dividem uma parte ajudou a lembrar deles e a usar a pista em outros. A ajuda é menor quando a parte não combina com o sentido, então o app só mostra casos em que a pista funciona, e testa com um caractere que você nunca viu.</p>
     <h2>Tons</h2><p>O treino de ouvido com correção imediata melhora a percepção dos tons em adultos. Usar várias vozes é comum nesses estudos, mas a vantagem sobre uma voz só ainda é discutida.</p>
     <h2>Frases que dá para entender</h2><p>O app prefere frases com palavras que você já viu e mostra quanto de cada diálogo você conhece.</p>
     <h2>O que ele não faz</h2><p>Nenhum app substitui conversar. Use as frases na rua, erre e volte. É aí que o estudo vira fala.</p>
