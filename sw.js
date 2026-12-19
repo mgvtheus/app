@@ -1,5 +1,5 @@
 // Faz o app abrir e funcionar sem internet. A versão é trocada pelo construir.py.
-const VERSAO = "715e340af3";
+const VERSAO = "3bd4332915";
 const CASCA = "casca-" + VERSAO;
 const ARQUIVOS = ["./", "index.html", "estilo.css", "dados.js", "fsrs.js", "app.js", "manifest.webmanifest",
   "icone-180.png", "icone-192.png", "icone-512.png"];
