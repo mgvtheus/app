@@ -105,3 +105,6 @@ dialog::backdrop { background: rgb(0 0 0 / .5); }
 #aviso.ver { opacity: 1; }
 details { margin: 10px 0; } summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.plano { list-style: none; margin: 14px 0 0; padding: 0; }
+.plano li { padding: 8px 0 8px 14px; border-left: 3px solid var(--verde); margin-bottom: 6px; line-height: 1.35; }
+#tempo button { flex: 1; padding: 6px 4px; }
