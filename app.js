@@ -14,6 +14,75 @@ const pinyin = p => p.split(" ").map(s => `<span class="t${tom(s)}">${esc(s)}</s
 const poeTom = (s, t) => { const m = s.match(/[ae]/) || s.match(/o(?=u)/) || s.match(/[iou](?=[^iou]*$)/); return (s.slice(0, m.index + 1) + " \u0304\u0301\u030c\u0300"[t] + s.slice(m.index + 1)).normalize("NFC"); };
 const hoje = (t = Date.now()) => { const d = new Date(t - 4 * 3600e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const fimDoDia = () => { const d = new Date(Date.now() - 4 * 3600e3); d.setHours(28, 0, 0, 0); return d.getTime(); };
+const calmo = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/* ---------- ícones ---------- */
+const svg = (d, extra = "") => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" ${extra}>${d}</svg>`;
+const I = {
+  som: svg(`<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" stroke-linejoin="round"/><path class="onda o1" d="M15.2 9a4.2 4.2 0 0 1 0 6"/><path class="onda o2" d="M17.8 6.4a8 8 0 0 1 0 11.2"/>`),
+  lento: svg(`<path d="M5 15.5a6.2 6.2 0 0 1 12.4 0z" fill="currentColor" stroke-linejoin="round"/><path d="M17.4 14.2c.4-2.4 3.8-2.6 3.8-.4 0 1.500-1.700 1.900-3.600 1.700M7 16v2.300M15 16v2.300M5 15.500 3 16.600"/>`),
+  mic: svg(`<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>`),
+  play: svg(`<path d="M8 5.500v13l10.500-6.500z" fill="currentColor" stroke-linejoin="round"/>`),
+  para: svg(`<rect x="6.500" y="6.500" width="11" height="11" rx="2.500" fill="currentColor"/>`),
+  ajuste: svg(`<path d="M4 7h9M18.500 7H20M4 17h2M11.500 17H20"/><circle cx="15.700" cy="7" r="2.600"/><circle cx="8.700" cy="17" r="2.600"/>`),
+};
+// O desenho de cada tom, traçado na cor dele.
+const CURVA = ["", "M4 7H32", "M4 25C14 23 24 15 32 6", "M4 13C8 24 14 29 19 28S28 21 32 14", "M4 6C13 9 24 18 32 28"];
+const curvasTom = p => `<div class="tracos" aria-hidden="true">${p.split(" ").map((s, i) => { const t = tom(s); return `<svg viewBox="0 0 36 34" style="--i:${i}" class="t${t}">${t < 5 ? `<path pathLength="1" d="${CURVA[t]}"/>` : `<circle cx="18" cy="18" r="3"/>`}</svg>`; }).join("")}</div>`;
+
+/* ---------- paisagem: o barco avança no rio conforme o vocabulário cresce ---------- */
+const periodo = (h = new Date().getHours()) => h < 5 || h >= 19 ? "noite" : h < 8 ? "manha" : h < 17 ? "dia" : "tarde";
+const SAUDA = { manha: ["早上好", "zǎo shang hǎo", "bom dia"], dia: ["你好", "nǐ hǎo", "olá"], tarde: ["下午好", "xià wǔ hǎo", "boa tarde"], noite: ["晚上好", "wǎn shang hǎo", "boa noite"] };
+function morros(base, l, cor) {
+  // Morros de calcário: lados íngremes, topo redondo e um lado na sombra.
+  const p = l.map(([x, h, w]) => `M${x - w / 2} ${base}C${x - w * .3} ${base - h * .15} ${x - w * .34} ${base - h} ${x} ${base - h}C${x + w * .34} ${base - h} ${x + w * .3} ${base - h * .15} ${x + w / 2} ${base}z`).join("");
+  const s = l.map(([x, h, w]) => `M${x} ${base - h}C${x + w * .34} ${base - h} ${x + w * .3} ${base - h * .15} ${x + w / 2} ${base}H${x + w * .12}C${x + w * .2} ${base - h * .4} ${x + w * .1} ${base - h * .75} ${x} ${base - h}z`).join("");
+  return `<path d="${p}" fill="${cor}"/><path d="${s}" fill="#000" opacity=".09"/>`;
+}
+function cena(frac = 0, lanternas = 0, hora = periodo()) {
+  const x = 94 + Math.min(1, frac) * 216, noite = hora === "noite";
+  const m2 = morros(196, [[18, 78, 84], [92, 84, 78], [150, 60, 66], [262, 92, 82], [322, 128, 88], [392, 84, 80]], "var(--m2)");
+  const flor = (fx, fy, s) => `<g transform="translate(${fx} ${fy}) scale(${s})"><path d="M0 0C-16-3-21-13-19-19-10-18-3-10 0 0 3-10 10-18 19-19 21-13 16-3 0 0z" fill="#f2a1b3"/><path d="M0 0C-9-6-11-18-6-25-1-20 0-10 0 0 0-10 1-20 6-25 11-18 9-6 0 0z" fill="#f9c6d0"/><path d="M0 0C-5-8-5-20 0-28 5-20 5-8 0 0z" fill="#fde3e6"/></g>`;
+  return `<svg class="cena ${hora}" viewBox="0 0 400 290" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Rio entre montanhas com um barco. Ele avança conforme você aprende.">
+    <defs><linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c1)"/><stop offset="1" stop-color="var(--c2)"/></linearGradient>
+    <linearGradient id="rio" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--r1)"/><stop offset="1" stop-color="var(--r2)"/></linearGradient>
+    <linearGradient id="nev" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--c2)" stop-opacity="0"/><stop offset="1" stop-color="var(--c2)" stop-opacity=".85"/></linearGradient></defs>
+    <rect y="-200" width="400" height="202" fill="var(--c1)"/><rect width="400" height="200" fill="url(#ceu)"/>
+    ${noite ? [[40, 30], [96, 62], [150, 24], [206, 78], [236, 34], [330, 26], [372, 70], [300, 92], [20, 88]].map(([a, b], i) => `<circle class="estrela" style="--i:${i}" cx="${a}" cy="${b}" r="${i % 3 ? 1 : 1.6}" fill="#fff"/>`).join("") : ""}
+    <g class="astro"><circle cx="292" cy="112" r="42" fill="var(--sol)" opacity=".22"/><circle cx="292" cy="112" r="27" fill="var(--sol)"/>${noite ? `<circle cx="302" cy="106" r="23" fill="var(--c1)" opacity=".28"/>` : ""}</g>
+    <g class="nuvem n1" fill="#fff" opacity="${noite ? .1 : .6}"><path d="M20 70c0-8 10-10 15-6 3-10 20-10 22 0 8-3 15 1 15 6z"/></g>
+    <g class="nuvem n2" fill="#fff" opacity="${noite ? .08 : .5}"><path d="M290 54c0-7 9-9 13-5 3-9 18-9 20 0 7-3 14 1 14 5z"/></g>
+    ${noite ? "" : `<g class="aves" fill="none" stroke="var(--m3)" stroke-width="1.600" stroke-linecap="round"><path d="M0 0q5-5 8 0 3-5 8 0M22 9q4-4 6.500 0 2.500-4 6.500 0"/></g>`}
+    ${morros(196, [[50, 66, 92], [128, 88, 84], [204, 52, 90], [236, 74, 70], [300, 82, 92], [366, 100, 90]], "var(--m1)")}
+    <rect y="140" width="400" height="56" fill="url(#nev)"/>
+    ${m2}<rect y="168" width="400" height="28" fill="url(#nev)" opacity=".7"/>
+    <rect y="195" width="400" height="140" fill="url(#rio)"/>
+    <g transform="matrix(1 0 0 -.5 0 293)" opacity=".28">${m2}</g>
+    <g class="brilho" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".55">${[[186, 206, 50], [200, 215, 26], [60, 226, 34], [300, 222, 40], [130, 246, 30], [250, 250, 46]].map(([a, b, w], i) => `<path style="--i:${i}" d="M${a} ${b}h${w}"/>`).join("")}</g>
+    ${Array.from({ length: lanternas }, (_, i) => `<g class="lanterna" style="--i:${i};--x:${(i * 37) % 23 - 11}px"><g transform="translate(${62 + (i * .618 % 1) * 276} ${222 - (i * 31) % 84}) scale(${.75 + (i % 3) * .2})"><path d="M-9-12h18l3 17c-5 5-19 5-24 0z" fill="#f08a3c"/><path d="M-4-12h8l1 19h-10z" fill="#ffd27a"/><ellipse cy="8" rx="8" ry="2.200" fill="#fff0b8"/></g></g>`).join("")}
+    <g transform="translate(${x} 222)"><g class="barco"><ellipse cx="2" cy="9" rx="34" ry="3.500" fill="#000" opacity=".16"/>
+      <path d="M20-34 36 6" stroke="#8a5a34" stroke-width="1.800" stroke-linecap="round"/>
+      <path d="M-34-3C-20 1 20 1 36-5 31 8 22 10 0 10S-28 8-34-3z" fill="#7a3f24"/><path d="M-34-3C-20 1 20 1 36-5L35-2C20 4-20 4-33 0z" fill="#b0683d"/>
+      <path d="M-17 0c0-15 20-15 20 0z" fill="#d9a35a"/><path d="M-7-11c7 1 10 5 10 11h-6c0-5-1-9-4-11z" fill="#b57f3c"/>
+      <path d="M12-18c5 0 8 5 8 18h-13c0-12 1-18 5-18z" fill="#e2552d"/><path d="M15-16 23-13" stroke="#f0c9a0" stroke-width="3" stroke-linecap="round"/><circle cx="12.500" cy="-21" r="4.200" fill="#f0c9a0"/><path d="M3-21C8-25 11-29 12.500-31 14-29 17-25 22-21 16-19 9-19 3-21z" fill="#e8c57a"/>
+      <circle cx="-28" cy="-11" r="${noite ? 9 : 0}" fill="#ffd27a" opacity=".3"/><path d="M-30-3v-12" stroke="#8a5a34" stroke-width="1.400"/><ellipse cx="-28" cy="-11" rx="3.400" ry="4" fill="${noite ? "#ffcf6b" : "#e2552d"}"/></g></g>
+    <g class="lotus"><ellipse cx="352" cy="280" rx="52" ry="12" fill="var(--m3)"/><ellipse cx="300" cy="290" rx="44" ry="10" fill="var(--m3)" opacity=".85"/><ellipse cx="18" cy="286" rx="46" ry="11" fill="var(--m3)" opacity=".9"/>${flor(344, 276, 1)}${flor(30, 284, .75)}</g>
+  </svg>`;
+}
+// Pétalas que saem da resposta certa.
+function festa(el) {
+  if (!el || calmo() || !el.animate) return;
+  const c = el.getBoundingClientRect(), g = document.createElement("div");
+  g.className = "petalas"; g.setAttribute("aria-hidden", "true");
+  for (let i = 0; i < 9; i++) {
+    const p = document.createElement("i"), an = Math.PI * (1.12 + .76 * i / 8), d = 46 + Math.random() * 44;
+    p.style.cssText = `left:${c.left + c.width * (.2 + .6 * i / 8)}px;top:${c.top + c.height / 2}px;background:${["#f2a1b3", "#f9c6d0", "#f0a24a"][i % 3]}`;
+    const x = Math.cos(an) * d, y = Math.sin(an) * d, gr = 200 * Math.random() - 100;
+    p.animate([{ transform: "scale(.2)", opacity: 1 }, { transform: `translate(${x}px,${y}px) rotate(${gr}deg)`, opacity: 1, offset: .45, easing: "ease-in" }, { transform: `translate(${x * 1.3}px,${y + 70}px) rotate(${gr * 2}deg)`, opacity: 0 }], { duration: 950 + Math.random() * 350, easing: "cubic-bezier(.15,.8,.4,1)", fill: "forwards" });
+    g.append(p);
+  }
+  document.body.append(g);
+  setTimeout(() => g.remove(), 1400);
+}
 let tAviso;
 function avisa(t) { const a = $("#aviso"); a.textContent = t; a.classList.add("ver"); clearTimeout(tAviso); tAviso = setTimeout(() => a.classList.remove("ver"), 3200); }
 
@@ -81,6 +150,7 @@ async function bytes(chave) {
   return (await pacote(i)).slice(ini, ini + n);
 }
 // Toca e só termina quando o som acaba. Um som novo interrompe o anterior.
+const marcaSom = chave => document.querySelectorAll("[data-som]").forEach(b => b.classList.toggle("tocando", b.dataset.som === chave));
 async function toca(chave, vel = 1) {
   if (!AUDIO.i[chave]) return;
   const meu = ++pedido;
@@ -94,15 +164,17 @@ async function toca(chave, vel = 1) {
     tocador.playbackRate = vel;
     const fim = new Promise(r => { tocador.onended = tocador.onerror = tocador.onpause = r; });
     await tocador.play();
+    marcaSom(chave);
     await fim;
+    if (meu === pedido) marcaSom(null);
   } catch (e) {
     if (e.name !== "NotAllowedError" && e.name !== "AbortError") avisa("Este áudio ainda não foi baixado. Conecte-se à internet uma vez.");
   }
 }
-function paraSom() { pedido++; tocador.pause(); }
+function paraSom() { pedido++; tocador.pause(); marcaSom(null); }
 const audioPalavra = (h, v) => AUDIO.i[`p:${h}:${v || "x"}`] ? `p:${h}:${v || sorteia("xy")}` : `f:${h}`;
-const botaoSom = (chave, cls = "", rot = "Ouvir") => `<button class="som ${cls}" data-som="${esc(chave)}" aria-label="${rot}">🔊</button>`;
-const botaoLento = chave => `<button class="som" data-som="${esc(chave)}" data-vel="0.7" aria-label="Ouvir devagar">🐢</button>`;
+const botaoSom = (chave, cls = "", rot = "Ouvir") => `<button class="som ${cls}" data-som="${esc(chave)}" aria-label="${rot}">${I.som}</button>`;
+const botaoLento = chave => `<button class="som" data-som="${esc(chave)}" data-vel="0.7" aria-label="Ouvir devagar">${I.lento}</button>`;
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-som]");
   if (b) { e.stopPropagation(); toca(b.dataset.som, +b.dataset.vel || 1); return; }
@@ -148,17 +220,47 @@ addEventListener("online", baixaAudio);
 const ABAS = [["inicio", "学", "Estudar"], ["gramatica", "法", "Gramática"], ["dialogos", "话", "Textos"], ["frases", "帮", "Frases"], ["palavras", "词", "Palavras"]];
 const TELAS = { inicio: telaInicio, tons: telaTons, gramatica: telaGramatica, dialogos: telaDialogos, frases: telaFrases, palavras: telaPalavras, ajustes: telaAjustes, ciencia: telaCiencia, fala: telaFala, comp: telaComp };
 let abaAtual = "inicio", tecla = null;
-function desenha(html, cheia = false) {
+let barraAntes = 0;
+// quieta: redesenha a mesma tela sem animar a entrada.
+function desenha(html, cheia = false, quieta = false) {
   tecla = tela.onclick = null;
-  tela.className = cheia ? "cheia" : "";
+  const antes = tela.classList.contains("cheia"), mexe = !calmo();
+  // De um exercício para o outro, o anterior sai deslizando enquanto o novo entra.
+  if (mexe && cheia && antes && tela.animate) {
+    const c = tela.getBoundingClientRect(), s = tela.cloneNode(true);
+    for (const e of [s, ...s.querySelectorAll("*")]) { e.removeAttribute("id"); for (const k of Object.keys(e.dataset)) delete e.dataset[k]; }
+    s.className = "cheia sombra"; s.inert = true; s.setAttribute("aria-hidden", "true");
+    s.style.cssText = `top:${c.top}px;left:${c.left}px;width:${c.width}px;height:${c.height}px`;
+    document.querySelectorAll(".sombra").forEach(x => x.remove());
+    document.body.append(s);
+    setTimeout(() => s.remove(), 240);
+  }
+  tela.className = (cheia ? "cheia" : "") + (quieta ? " quieta" : "");
   tela.innerHTML = html;
-  $("#abas").style.display = cheia ? "none" : "";
-  scrollTo(0, 0);
+  $("#abas").classList.toggle("fora", cheia);
+  if (!quieta) scrollTo(0, 0);
+  const b = $(".topo .barra i");
+  if (b) {
+    const w = parseFloat(b.style.width) || 0;
+    if (mexe && antes && b.animate && w > barraAntes) b.animate([{ width: barraAntes + "%" }, { width: w + "%" }], { duration: 600, easing: "cubic-bezier(.2,.8,.2,1)" });
+    barraAntes = w;
+  }
+  document.querySelector("meta[name=theme-color]").content = getComputedStyle($(".cena") || document.body).getPropertyValue($(".cena") ? "--c1" : "--fundo").trim();
+  if (mexe && !quieta) tela.querySelectorAll("[data-conta]").forEach(conta);
+}
+// Número que sobe até o valor final.
+function conta(e) {
+  const fim = +e.dataset.conta, t0 = performance.now();
+  if (!fim) return;
+  (function q(t) { const k = Math.min(1, Math.max(0, (t - t0) / 900)); if (!e.isConnected) return; e.textContent = Math.round(fim * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(q); })(t0);
 }
 function vai(aba) {
   paraSom();
   abaAtual = aba;
-  $("#abas").innerHTML = ABAS.map(([id, h, n]) => `<button data-aba="${id}" ${id === aba ? 'aria-current="page"' : ""}><span aria-hidden="true">${h}</span>${n}</button>`).join("");
+  const nav = $("#abas"), k = ABAS.findIndex(x => x[0] === aba);
+  if (!nav.children.length) nav.innerHTML = `<div><i class="pilula"></i>${ABAS.map(([id, h, n]) => `<button data-aba="${id}"><span aria-hidden="true">${h}</span>${n}</button>`).join("")}</div>`;
+  nav.querySelectorAll("button").forEach((b, i) => i === k ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  nav.style.setProperty("--k", Math.max(0, k)); nav.classList.toggle("sem", k < 0);
   TELAS[aba]();
 }
 $("#abas").onclick = e => { const b = e.target.closest("[data-aba]"); if (b) vai(b.dataset.aba); };
@@ -190,7 +292,7 @@ function plano(min = S.cfg.min) {
   viraDia();
   let t = min * 60;
   const pl = { rev: [], novas: 0, gnova: null, grev: [], tons: 0, duplo: false, texto: null, cnova: null, crev: [], fala: [], linhas: [] };
-  const diz = (o, p) => pl.linhas.push([o, p]);
+  const diz = (o, p, selo) => pl.linhas.push([o, p, selo]);
   const taxa = acertoRecente(), agora = Date.now(), cansado = taxa !== null && taxa < .78;
   const devidas = pendentes().sort((x, y) => FSRS.lembranca(carta(x.h), agora) - FSRS.lembranca(carta(y.h), agora));
 
@@ -228,48 +330,53 @@ function plano(min = S.cfg.min) {
     pl.rev = dif.slice(0, Math.min(12, Math.floor(t / 9))); reforco = pl.rev.length;
   }
 
-  if (reforco) diz(`${reforco} ${reforco > 1 ? "palavras difíceis" : "palavra difícil"}`, "as que você mais errou");
-  else if (pl.rev.length) diz(`${pl.rev.length} ${pl.rev.length > 1 ? "revisões" : "revisão"}`, devidas.length > pl.rev.length ? `as mais perto de serem esquecidas, de ${devidas.length}` : "estão perto de ser esquecidas");
-  if (pl.novas) diz(`${pl.novas} ${pl.novas > 1 ? "palavras novas" : "palavra nova"}`, cansado ? "menos que o normal, para firmar as anteriores" : "as próximas mais úteis do curso");
-  if (pl.gnova) diz(`Gramática: ${pl.gnova.t}`, "lição nova, com prática em seguida");
-  if (pl.grev.length) diz("Revisão de gramática", pl.grev.map(g => g.t).slice(0, 2).join("; "));
-  if (pl.tons) diz("Treino de tons", fraco && fraco.n >= 8 ? `mais do tom ${fraco.k}, o seu mais difícil` : pl.duplo ? "duas sílabas, para manter o ouvido afiado" : "base para ouvir e ser entendido");
-  if (pl.cnova) diz(`Caracteres: ${pl.cnova.c}`, pl.cnova.k === "s" ? `a parte que indica ${pl.cnova.s}` : `a parte que indica o som ${pl.cnova.s}`);
-  if (pl.crev.length) diz("Revisão de caracteres", pl.crev.map(x => x.c).join(", "));
-  if (pl.fala.length) diz(`Fala: ${pl.fala.length} ${pl.fala.length > 1 ? "frases" : "frase"}`, "repetir junto com o áudio, com palavras que você já viu");
-  if (pl.texto) diz(`Texto: ${pl.texto.d.t}`, `você já viu ${Math.round(pl.texto.pc * 100)}% das palavras`);
+  if (reforco) diz(`${reforco} ${reforco > 1 ? "palavras difíceis" : "palavra difícil"}`, "as que você mais errou", "复");
+  else if (pl.rev.length) diz(`${pl.rev.length} ${pl.rev.length > 1 ? "revisões" : "revisão"}`, devidas.length > pl.rev.length ? `as mais perto de serem esquecidas, de ${devidas.length}` : "estão perto de ser esquecidas", "复");
+  if (pl.novas) diz(`${pl.novas} ${pl.novas > 1 ? "palavras novas" : "palavra nova"}`, cansado ? "menos que o normal, para firmar as anteriores" : "as próximas mais úteis do curso", "新");
+  if (pl.gnova) diz(`Gramática: ${pl.gnova.t}`, "lição nova, com prática em seguida", "法");
+  if (pl.grev.length) diz("Revisão de gramática", pl.grev.map(g => g.t).slice(0, 2).join("; "), "法");
+  if (pl.tons) diz("Treino de tons", fraco && fraco.n >= 8 ? `mais do tom ${fraco.k}, o seu mais difícil` : pl.duplo ? "duas sílabas, para manter o ouvido afiado" : "base para ouvir e ser entendido", "调");
+  if (pl.cnova) diz(`Caracteres: ${pl.cnova.c}`, pl.cnova.k === "s" ? `a parte que indica ${pl.cnova.s}` : `a parte que indica o som ${pl.cnova.s}`, "字");
+  if (pl.crev.length) diz("Revisão de caracteres", pl.crev.map(x => x.c).join(", "), "字");
+  if (pl.fala.length) diz(`Fala: ${pl.fala.length} ${pl.fala.length > 1 ? "frases" : "frase"}`, "repetir junto com o áudio, com palavras que você já viu", "说");
+  if (pl.texto) diz(`Texto: ${pl.texto.d.t}`, `você já viu ${Math.round(pl.texto.pc * 100)}% das palavras`, "读");
   pl.min = Math.max(1, Math.round((pl.rev.length * 9 + pl.novas * 50 + (pl.gnova ? 150 : 0) + pl.grev.length * 25 + pl.tons * 7 + (pl.cnova ? 80 : 0) + pl.crev.length * 20 + pl.fala.length * 35 + (pl.texto ? 120 : 0)) / 60));
   pl.vazio = !pl.linhas.length;
   return pl;
 }
-function telaInicio() {
+let tempoAntes = null;
+function telaInicio(quieta = false) {
   if (!S.inicio) return telaBoasVindas();
   const pl = plano();
   const sei = P.filter(p => estado(p.h) === "sei").length, apr = P.filter(p => estado(p.h) === "apr").length;
   const seq = sequencia(), feito = S.dia.revs > 0 && !pendentes().length && !cotaNovas();
   desenha(`
-    <div class="linha entre"><h1>Mandarim Já</h1><button class="link" id="aj">Ajustes</button></div>
+    <header class="heroi">${cena((sei + apr) / P.length)}
+      <div class="linha entre ${"c-" + periodo()}"><div><h1>Mandarim Já</h1><p><span class="han">${SAUDA[periodo()][0]}</span> ${SAUDA[periodo()][1]}, ${SAUDA[periodo()][2]}</p></div><button id="aj" aria-label="Ajustes">${I.ajuste}</button></div></header>
     ${avisoIphone()}
-    <section class="cartao">
-      <h2 style="margin:0 0 6px;font-size:21px">${feito ? "Meta de hoje cumprida!" : "Estudo recomendado"}</h2>
+    <section class="cartao principal">
+      <h2>${feito ? "Meta de hoje cumprida!" : "Estudo recomendado"}</h2>
       ${pl.vazio ? `<p class="suave">Descansar entre as sessões ajuda a fixar. Volte amanhã ou aprenda algumas palavras a mais.</p>`
       : `${feito ? `<p class="suave">Se quiser continuar, isto é o que mais ajuda agora:</p>` : ""}
       <p class="peq suave" id="lt" style="margin-bottom:4px">Quanto tempo você tem?</p>
-      <div class="filtros" id="tempo" role="group" aria-labelledby="lt" style="margin-top:0">${[5, 10, 20, 30].map(m => `<button data-m="${m}" aria-pressed="${m === S.cfg.min}">${m} min</button>`).join("")}</div>
+      <div id="tempo" role="group" aria-labelledby="lt" style="--k:${[5, 10, 20, 30].indexOf(S.cfg.min)}"><i></i>${[5, 10, 20, 30].map(m => `<button data-m="${m}" aria-pressed="${m === S.cfg.min}">${m} min</button>`).join("")}</div>
       <button class="prim" id="ir">${S.dia.revs ? "Continuar" : "Começar"} · cerca de ${pl.min} min</button>
-      <ul class="plano">${pl.linhas.map(([o, p]) => `<li><b>${esc(o)}</b><br><span class="peq suave">${esc(p)}</span></li>`).join("")}</ul>`}
+      <ul class="plano">${pl.linhas.map(([o, p, s]) => `<li><span class="selo han" aria-hidden="true">${s}</span><span><b>${esc(o)}</b><br><span class="peq suave">${esc(p)}</span></span></li>`).join("")}</ul>`}
       ${feito && P.some(p => !carta(p.h)) ? `<button class="largo" id="mais">Aprender mais 5 palavras</button>` : ""}
     </section>
     <section class="cartao">
-      <div class="numeros"><div><b>${sei}</b><span class="peq suave">já sei</span></div><div><b>${apr}</b><span class="peq suave">aprendendo</span></div><div><b>${seq}</b><span class="peq suave">${seq === 1 ? "dia seguido" : "dias seguidos"}</span></div></div>
+      <div class="numeros"><div><b data-conta="${sei}">${sei}</b><span class="peq suave">já sei</span></div><div><b data-conta="${apr}">${apr}</b><span class="peq suave">aprendendo</span></div><div><b>${seq}</b><span class="peq suave">${seq === 1 ? "dia seguido" : "dias seguidos"}</span></div></div>
       <div class="barra" style="margin-top:14px"><i style="width:${sei / P.length * 100}%"></i><i class="claro" style="width:${apr / P.length * 100}%"></i></div>
       <p class="peq suave">${sei + apr} de ${P.length} palavras (HSK 1, 2 e 3, mais o essencial da vida na China) · ${Object.keys(S.gram).length} de ${G.length} lições de gramática · ${Object.keys(S.comp).length} de ${C.length} famílias de caracteres</p>
     </section>
     <p class="peq suave" style="margin-bottom:4px">Ou treine só uma parte:</p><div class="linha"><button class="cresce" id="irfala">Fala</button><button class="cresce" id="irtons">Tons</button><button class="cresce" id="ircomp">Caracteres</button></div>
-    <p class="peq suave centro" id="baixa">${textoDownload()}</p>`);
+    <p class="peq suave centro" id="baixa">${textoDownload()}</p>`, false, quieta);
+  const k = [5, 10, 20, 30].indexOf(S.cfg.min), polegar = $("#tempo i");
+  if (polegar && tempoAntes !== null && tempoAntes !== k && quieta && !calmo()) polegar.animate([{ transform: `translateX(${tempoAntes * 100}%)` }, { transform: `translateX(${k * 100}%)` }], { duration: 320, easing: "cubic-bezier(.3,1.3,.5,1)" });
+  tempoAntes = k;
   $("#aj").onclick = () => vai("ajustes");
   $("#irtons").onclick = () => vai("tons"); $("#irfala").onclick = () => vai("fala"); $("#ircomp").onclick = () => vai("comp");
-  if ($("#tempo")) $("#tempo").onclick = e => { const b = e.target.closest("[data-m]"); if (b) { S.cfg.min = +b.dataset.m; salva(); telaInicio(); } };
+  if ($("#tempo")) $("#tempo").onclick = e => { const b = e.target.closest("[data-m]"); if (b) { S.cfg.min = +b.dataset.m; salva(); telaInicio(true); } };
   if ($("#ir")) $("#ir").onclick = () => sessao(plano());
   if ($("#mais")) $("#mais").onclick = () => { const x = plano(5); x.novas = Math.min(5, P.filter(p => !carta(p.h)).length); x.rev = []; x.tons = 0; x.grev = []; x.crev = []; x.fala = []; x.gnova = x.cnova = x.texto = null; sessao(x); };
 }
@@ -278,7 +385,7 @@ const avisoIphone = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.
   ? `<section class="cartao" style="background:var(--alerta-f)"><b>Instale antes de começar</b><p>No Safari, toque em Compartilhar e em <b>Adicionar à Tela de Início</b>. Depois abra pelo ícone, ainda com internet. O progresso feito aqui no navegador não passa para o ícone.</p></section>` : "";
 function telaBoasVindas() {
   desenha(`
-    <h1>Aprenda mandarim a partir do português</h1>
+    <header class="heroi alto">${cena(0)}<div class="${"c-" + periodo()}"><h1>Aprenda mandarim a partir do português</h1></div></header>
     ${avisoIphone()}
     <p>Sessões curtas, todo dia, com som desde a primeira palavra. O app lembra o que você sabe e traz cada palavra de volta pouco antes de você esquecer.</p>
     <section class="cartao">
@@ -391,6 +498,7 @@ function melhorFrase(p) {
 // Depois de um acerto, segue sem precisar tocar. Abrir uma palavra ou tocar um som cancela.
 async function segueSozinho(som, acertou) {
   const b = $("#seg"), t0 = Date.now();
+  if (acertou) festa($(".certa") || $(".resultado"));
   if (!acertou || !S.cfg.auto || !b) { await som; return; }
   const meu = pedido;
   await som;
@@ -643,7 +751,7 @@ function umaFala(x, topo, ligaTopo, fim, semFala) {
     const e = etapas[k], ultima = k === etapas.length - 1, ve = e !== "memoria" && e !== "semler";
     desenha(`${topo()}<div class="pergunta"><p class="peq suave">Treino de fala</p><p class="sentido"><b>${TXT[e][0]}</b></p><p class="suave">${TXT[e][1]}</p>
         <p class="sentido">${esc(x.ft)}</p>${ve ? htmlFrase(x.f, { pin: true, meio: true }) : ""}
-        ${e === "memoria" ? "" : `<div class="linha" style="justify-content:center;margin-top:12px">${botaoSom(x.a, "", "Ouvir de novo")}${botaoLento(x.a)}${ultima ? `<button id="grava">🎙 Gravar</button>` : ""}</div>`}</div>
+        ${e === "memoria" ? "" : `<div class="linha" style="justify-content:center;margin-top:12px">${botaoSom(x.a, "", "Ouvir de novo")}${botaoLento(x.a)}${ultima ? `<button id="grava">${I.mic}Gravar</button>` : ""}</div>`}</div>
       ${ultima ? `<p class="centro">Como saiu?</p><div class="opcoes tres"><button data-n="1">Travei</button><button data-n="2">Quase</button><button data-n="3">Saiu bem</button></div>` : `<button class="prim" id="seg">${e === "memoria" ? "Já disse, quero ouvir" : "Continuar"}</button>`}
       <button class="link largo" id="semfala">Não posso falar agora</button>`, true);
     ligaTopo();
@@ -747,8 +855,8 @@ function sessao(pl) {
     const p = it.p;
     desenha(`${topo()}
       <div class="pergunta"><p class="suave peq">Palavra nova</p>
-        <div class="gigante han ${p.h.length > 3 ? "longo" : ""}">${p.h}</div><div class="pin">${pinyin(p.p)}</div><div class="sentido">${esc(p.pt)}</div>
-        <div class="linha" style="justify-content:center;margin:8px 0 16px">${botaoSom(audioPalavra(p.h, "x"))}${botaoLento(audioPalavra(p.h, "y"))}<button id="grava">🎙 Comparar</button></div>
+        <div class="gigante han ${p.h.length > 3 ? "longo" : ""}">${p.h}</div><div class="pin">${pinyin(p.p)}</div>${curvasTom(p.p)}<div class="sentido">${esc(p.pt)}</div>
+        <div class="linha" style="justify-content:center;margin:8px 0 16px">${botaoSom(audioPalavra(p.h, "x"))}${botaoLento(audioPalavra(p.h, "y"))}<button id="grava">${I.mic}Comparar</button></div>
         <div class="cartao">${htmlFrase(p.f, { pin: true, alvo: p.h, meio: true })}<p class="suave">${esc(p.ft)}</p>${botaoSom("f:" + p.h, "mini", "Ouvir a frase")}</div>
         ${pistas(p.h)}${p.d ? `<p class="dica">${esc(p.d)}</p>` : ""}
         <p class="peq suave">Ouça e repita em voz alta antes de seguir.</p>
@@ -883,8 +991,9 @@ function sessao(pl) {
 
   function fim() {
     const outro = plano();
-    desenha(`<div class="pergunta"><h1>Sessão concluída</h1>
-      <p class="sentido">${total ? Math.round(certos / total * 100) : 100}% de acerto em ${total} ${total === 1 ? "resposta" : "respostas"}</p>
+    const pc = total ? Math.round(certos / total * 100) : 100;
+    desenha(`<header class="heroi alto">${cena(P.filter(p => carta(p.h)).length / P.length, 9, "noite")}</header><div class="pergunta"><h1>Sessão concluída</h1>
+      <p class="sentido"><b class="placar"><span data-conta="${pc}">${pc}</span>%</b><br>de acerto em ${total} ${total === 1 ? "resposta" : "respostas"}</p>
       <p class="suave">${aprendidas ? `${aprendidas} ${aprendidas > 1 ? "palavras novas" : "palavra nova"} hoje. ` : ""}O próximo encontro com cada uma já está marcado.</p></div>
       <button class="prim" id="ok">Voltar ao início</button>${outro.vazio ? "" : `<button class="largo" id="mais">Continuar estudando (${outro.min} min)</button>`}`, true);
     $("#ok").onclick = () => vai("inicio");
@@ -905,8 +1014,8 @@ function detalhe(h) {
   const p = MAPA.get(h), c = carta(h), d = $("#detalhe");
   const est = estado(h);
   d.innerHTML = `<div class="linha entre"><span class="peq suave">${p.n ? "HSK " + p.n : "Vida na China"} · ${NOME[est]}</span><button class="fechar" aria-label="Fechar">×</button></div>
-    <div class="centro"><div class="gigante han ${h.length > 3 ? "longo" : ""}">${h}</div><div class="pin">${pinyin(p.p)}</div><div class="sentido">${esc(p.pt)}</div>
-    <div class="linha quebra" style="justify-content:center">${AUDIO.i[`p:${h}:x`] ? botaoSom(`p:${h}:x`, "", "Voz 1") + botaoSom(`p:${h}:y`, "", "Voz 2") : ""}${botaoLento(audioPalavra(h, "x"))}<button id="cmp">🎙 Comparar</button></div></div>
+    <div class="centro"><div class="gigante han ${h.length > 3 ? "longo" : ""}">${h}</div><div class="pin">${pinyin(p.p)}</div>${curvasTom(p.p)}<div class="sentido">${esc(p.pt)}</div>
+    <div class="linha quebra" style="justify-content:center">${AUDIO.i[`p:${h}:x`] ? botaoSom(`p:${h}:x`, "", "Voz 1") + botaoSom(`p:${h}:y`, "", "Voz 2") : ""}${botaoLento(audioPalavra(h, "x"))}<button id="cmp">${I.mic}Comparar</button></div></div>
     <div class="cartao linha"><div class="cresce">${htmlFrase(p.f, { pin: true, alvo: h })}<div class="suave peq">${esc(p.ft)}</div></div>${botaoSom("f:" + h, "mini", "Ouvir a frase")}</div>
     ${p.d ? `<p class="dica">${esc(p.d)}</p>` : ""}
     ${pistas(h, true)}${familia(h)}
@@ -971,7 +1080,7 @@ async function comparaFala(chave, h, py) {
     <div class="centro"><div class="han" style="font-size:${h.length > 4 ? 26 : 44}px">${h}</div><div class="pin">${h.length > 4 ? py.split(" ").map(pinyin).join(" ") : pinyin(py)}</div></div>
     <svg class="curva" viewBox="0 0 320 130" preserveAspectRatio="none" role="img" aria-label="Curva de tom"></svg>
     <p class="peq"><b style="color:var(--verde)">━ voz nativa</b> &nbsp; <b style="color:var(--t1)">━ você</b></p>
-    <div class="linha quebra">${botaoSom(chave)}<button id="rec" class="cresce">🎙 Gravar</button><button id="eu" disabled>▶ Ouvir você</button></div>
+    <div class="linha quebra">${botaoSom(chave)}<button id="rec" class="cresce">${I.mic}Gravar</button><button id="eu" disabled>${I.play}Ouvir você</button></div>
     <p class="peq suave">O objetivo é a sua linha ter o mesmo desenho: reta no 1º tom, subindo no 2º, caindo no 4º. O 3º é bem grave, quase reto.${h.length > 4 ? " Em frases, compare a melodia geral e as pausas." : ""} O traço é aproximado, confie também no ouvido. A gravação não sai do aparelho.</p>`;
   if (!d.open) d.showModal();
   d.querySelector(".fechar").onclick = () => d.close();
@@ -998,7 +1107,7 @@ async function comparaFala(chave, h, py) {
     pararGravacao = () => { clearTimeout(limite); pararGravacao = null; if (g.state !== "inactive") g.stop(); };
     g.onstop = async () => {
       fluxo.getTracks().forEach(t => t.stop());
-      rec.textContent = "🎙 Gravar de novo";
+      rec.innerHTML = I.mic + "Gravar de novo";
       const blob = new Blob(partes, { type: g.mimeType });
       if (minha) URL.revokeObjectURL(minha);
       meuTocador.src = minha = URL.createObjectURL(blob);
@@ -1010,7 +1119,7 @@ async function comparaFala(chave, h, py) {
       } catch (e) { avisa("Não consegui analisar a gravação, mas dá para ouvi-la."); }
     };
     g.start();
-    rec.textContent = "⏹ Parar";
+    rec.innerHTML = I.para + "Parar";
   };
 }
 
@@ -1062,9 +1171,9 @@ function umTom(duplo, topo, ligaTopo, anotou, depois) {
     } else {
       const [, b, v] = sorteia(grupos).split(":"), t = peso();
       certo = String(t); chave = `t:${b}${t}:${v}`; base = b; ops = ["1", "2", "3", "4"];
-      extra = `<div class="linha quebra">${[1, 2, 3, 4].map(x => `<button class="t${x}" data-som="t:${b}${x}:${v}">🔊 ${poeTom(b, x)}</button>`).join("")}</div><p class="peq suave">Compare os quatro na mesma voz.</p>`;
+      extra = `<div class="linha quebra">${[1, 2, 3, 4].map(x => `<button class="t${x}" data-som="t:${b}${x}:${v}">${I.som}${poeTom(b, x)}</button>`).join("")}</div><p class="peq suave">Compare os quatro na mesma voz.</p>`;
     }
-    const rot = o => o.split("-").map(x => `<span class="t${x}"><b style="font-size:26px">${"āáǎà"[x - 1]}</b> <span class="peq">${x}</span></span>`).join(" &nbsp; ");
+    const rot = o => o.split("-").map(x => `<span class="t${x} opt"><svg viewBox="0 0 36 34" aria-hidden="true"><path pathLength="1" d="${CURVA[x]}"/></svg><span>${"āáǎà"[x - 1]} <small>${x}</small></span></span>`).join("");
     desenha(`${topo()}
       <div class="pergunta"><p class="suave">${duplo ? "Que combinação de tons você ouve?" : "Que tom você ouve?"}</p><div>${botaoSom(chave, "grande")}</div><p class="pin">${base}</p></div>
       <div class="opcoes duas">${ops.map(o => `<button data-o="${o}" aria-label="Tom ${o}">${rot(o)}</button>`).join("")}</div><div id="area"></div>`, true);
@@ -1115,16 +1224,16 @@ function abreDialogo(i, depois) {
   let texto = false, trad = false, tocando = false;
   const ops = embaralha(d.o);
   desenha(`<div class="linha"><button class="fechar" aria-label="Voltar">‹</button><h1 class="cresce" style="margin:0">${esc(d.t)}</h1></div>
-    <div class="linha" style="margin:14px 0"><button class="prim cresce" id="tudo">▶ Ouvir tudo</button><button id="lento" aria-pressed="false" aria-label="Velocidade lenta">🐢</button></div>
+    <div class="linha" style="margin:14px 0"><button class="prim cresce" id="tudo">${I.play}Ouvir tudo</button><button id="lento" aria-pressed="false" aria-label="Velocidade lenta">${I.lento}</button></div>
     <div class="filtros"><button id="bt" aria-pressed="false">Mostrar texto</button><button id="bp" aria-pressed="false">Mostrar tradução</button></div>
     <div id="falas"></div>
     <section class="cartao"><b>${esc(d.q)}</b><div class="opcoes" style="margin-top:12px">${ops.map(o => `<button data-r>${esc(o)}</button>`).join("")}</div></section>
-    ${depois ? `<button class="prim" id="conc">Concluir</button>` : `<button class="largo" id="sombra">🎙 Falar junto, frase por frase</button>`}`, !!depois);
+    ${depois ? `<button class="prim" id="conc">Concluir</button>` : `<button class="largo" id="sombra">${I.mic}Falar junto, frase por frase</button>`}`, !!depois);
   if (!depois) $("#sombra").onclick = () => { tocando = false; treinaFala(d.l.map((l, j) => ({ f: l.f, ft: l.ft, a: `d:${i}:${j}` })), () => abreDialogo(i)); };
   if (depois) $("#conc").onclick = () => { tocando = false; paraSom(); S.lidos[d.t] = 1; salva(); depois(); };
   let vel = 1;
   const pinta = () => {
-    $("#falas").innerHTML = d.l.map((l, j) => `<div class="fala">${`<button class="som mini" data-som="d:${i}:${j}" data-vel="${vel}" aria-label="Ouvir a fala">🔊</button>`}<div class="cresce">${texto ? htmlFrase(l.f, { pin: true }) : `<span class="suave">Fala ${j + 1} (${l.q})</span>`}${trad ? `<div class="suave peq">${esc(l.ft)}</div>` : ""}</div></div>`).join("");
+    $("#falas").innerHTML = d.l.map((l, j) => `<div class="fala">${`<button class="som mini" data-som="d:${i}:${j}" data-vel="${vel}" aria-label="Ouvir a fala">${I.som}</button>`}<div class="cresce">${texto ? htmlFrase(l.f, { pin: true }) : `<span class="suave">Fala ${j + 1} (${l.q})</span>`}${trad ? `<div class="suave peq">${esc(l.ft)}</div>` : ""}</div></div>`).join("");
     $("#bt").setAttribute("aria-pressed", texto); $("#bp").setAttribute("aria-pressed", trad); $("#lento").setAttribute("aria-pressed", vel < 1);
   };
   pinta();
@@ -1135,14 +1244,16 @@ function abreDialogo(i, depois) {
   const bt = $("#tudo");
   bt.onclick = async () => {
     if (tocando) { tocando = false; paraSom(); return; }
-    tocando = true; bt.textContent = "⏹ Parar";
+    tocando = true; bt.innerHTML = I.para + "Parar";
     for (let j = 0; j < d.l.length && tocando && bt.isConnected; j++) {
       const meu = pedido + 1;
+      const linha = $("#falas").children[j];
+      if (linha && !calmo()) linha.scrollIntoView({ block: "nearest", behavior: "smooth" });
       await toca(`d:${i}:${j}`, vel);
       if (pedido !== meu) break; // outro som foi tocado no meio
       await new Promise(r => setTimeout(r, 350));
     }
-    tocando = false; bt.textContent = "▶ Ouvir tudo";
+    tocando = false; bt.innerHTML = I.play + "Ouvir tudo";
   };
   tela.querySelector(".opcoes").onclick = e => {
     const b = e.target.closest("[data-r]"); if (!b) return;
