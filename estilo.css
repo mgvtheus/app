@@ -18,6 +18,8 @@
     --sombra-p: 0 1px 0 rgb(255 255 255 / .05) inset, 0 2px 8px rgb(0 0 0 / .22);
   }
 }
+/* Telas que deslizam não podem alargar a página. */
+html, body { overflow-x: clip; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { color-scheme: light dark; -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--fundo); color: var(--texto); font: 17px/1.45 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -181,6 +183,22 @@ details { margin: 10px 0; } summary { cursor: pointer; padding: 8px 0; font-weig
 .tracos circle { animation: surge .3s calc(.35s + var(--i) * .3s) backwards; }
 @keyframes traca { from { stroke-dashoffset: 1; opacity: 0; } 12% { opacity: 1; } to { stroke-dashoffset: 0; } }
 .opt { display: inline-flex; flex-direction: column; align-items: center; padding: 4px 10px; font-size: 24px; line-height: 1.2; } .opt svg { width: 48px; height: 45px; } .opt small { font-size: 14px; }
+
+/* ---------- escrita e situações ---------- */
+.pergunta.escrita { justify-content: flex-start; }
+#qd { width: min(100%, 340px, 43dvh); margin: 6px auto 0; }
+.quadro { display: block; width: 100%; aspect-ratio: 1; border-radius: 28px; background: var(--cartao); box-shadow: var(--sombra); touch-action: none; user-select: none; -webkit-user-select: none; cursor: crosshair; }
+dialog .quadro { width: 220px; margin: 12px auto; background: var(--fundo); }
+.grade { fill: none; stroke: var(--linha); stroke-width: 4; stroke-dasharray: 20 18; }
+.fundo path { fill: var(--linha); } .feitos path { fill: var(--texto); animation: surge .25s; }
+.quadro.pronto .feitos path { fill: var(--certo); transition: fill .4s; }
+.pincel { fill: none; stroke: var(--verde); stroke-width: 210; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1.05 2; } .pincel.pista { stroke: var(--coral); }
+.dedo { fill: none; stroke: var(--verde-2); stroke-width: 42; stroke-linecap: round; stroke-linejoin: round; }
+.hz { font-size: 24px; width: 52px; min-height: 52px; padding: 0; }
+.regras { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.costume { background: var(--alerta-f); } .costume p { margin-bottom: 0; }
+.partes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+a { color: var(--verde); }
 
 /* ---------- movimento ---------- */
 main > * { animation: sobe .5s var(--suave-cv) backwards; }
